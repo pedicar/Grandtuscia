@@ -192,6 +192,7 @@ async function ritiraAffitti(){
 /* ---------- A COMPRA: co' e nocchie de o cassone se compra o terreno (o se rinforza o vostro) ---------- */
 async function deposita(T, k){
   const p = paese(), d = dev(); if (!T || !p || !d || !(k > 0)) return null;
+  if (bloccoFino > Date.now()) return { ok: false, bloccato: true, fra: blocco() };   // limite (ora o giorno) già toccato: nun se richiama er server
   const prima = padrone(T.id);
   if (window.TG_TRUCCO) {   // trucchi: o campo se pija solo sur telefono (o server e a classifica vera nun ne sanno gnente)
     const c = costo(T.id); TRUCCO[T.id] = p; try { localStorage.setItem('tg-trucco-campi', JSON.stringify(TRUCCO)); } catch(e){}
@@ -201,6 +202,7 @@ async function deposita(T, k){
   const r = await rpc('tg_terra_compra3', { p_dev: d, p_terra: T.id, p_paese: p, p_nocchie: Math.round(k) });
   if (!r) return r;
   if (!r.ok && r.tetto_ora) { const fra = Math.max(1, +r.fra || 10); bloccoFino = Date.now() + fra * 60000; msg('🐢 Limite orario raggiunto', `Al massimo 30.000 nocchie spese in un'ora: riprova fra ${fra} minut${fra === 1 ? 'o' : 'i'}`, 5); return r; }
+  if (!r.ok && (r.tetto_terreni || r.tetto)) { const m = new Date(); m.setHours(24, 0, 0, 0); bloccoFino = m.getTime(); msg('🌙 Basta pe\' oggi!', r.tetto_terreni ? `Hai preso ${r.max || 30} terreni oggi: è o massimo. Domani se riparte, e intanto fai e missioni!` : 'Hai speso o massimo de nocchie de oggi. Domani se riparte!', 6); return r; }   // 01/12: tetto giornaliero (server)
   if (!r.ok && r.al_massimo) { classifica[T.id] = [{ paese: p, punti: r.prezzo }]; versione++; msg('✅ È già al massimo', `Vale ${TETTO}: chi o vò paga ${TETTO + 10}`, 3.5); return r; }
   if (!r.ok) { if (r.manca) { if (r.paese) classifica[T.id] = [{ paese: r.paese, punti: r.prezzo, casa: !!r.casa }]; else delete classifica[T.id]; versione++; msg(`Costa ${r.costo}: te ne mancano ${r.manca}`, r.freno > 1 ? `${corto(p)} tiene già ${r.tiene} terreni: pe' voi costano ×${(+r.freno).toFixed(1).replace('.', ',')}` : "Qualcuno l'ha pagato de più: raccoji ancora e torna", 4); } return r; }
   classifica[T.id] = [{ paese: r.paese, punti: r.prezzo }]; versione++;
