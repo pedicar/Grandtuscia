@@ -168,10 +168,19 @@ function segnale(){
   segno.visible = true; segno.userData.sp.position.y = 12 + Math.sin(performance.now() / 400) * .8;
 }
 
+/* ---------- a meta (freccia): se mette una vorta sola (05/12: prima se rimetteva ogni 250 ms e ogni vorta mandava un evento) ---------- */
+let ultimaMeta = null;
+function meta(q, nome){
+  const D = TG.debug; if (!D) return;
+  if (!q) { if (ultimaMeta) { ultimaMeta = null; try { D.setDest(null); } catch(e){} } return; }
+  const N = D.NAV && D.NAV.dest, stessa = ultimaMeta && Math.hypot(ultimaMeta.x - q.x, ultimaMeta.z - q.z) < 3;
+  if (stessa && (N || Date.now() - ultimaMeta.t < 20000)) return;
+  ultimaMeta = { x: q.x, z: q.z, t: Date.now() }; try { D.setDest({ x: q.x, z: q.z, name: nome }); } catch(e){}
+}
 /* ---------- a missione ---------- */
 let tempo = 0, fine = 0, base = 0, rac = 0, ultimoN = null, vicinoVisto = 0;
 function accetta(m){ st.attiva = { id: m.id, passo: 0 }; salva(); ev('missione_via', m.id); vaiPasso(0); }
-function lascia(){ toglPunti(); const m = attiva(); if (m) ev('missione_lasciata', m.id, st.attiva.passo); st.attiva = null; salva(); try { TG.debug.setDest(null); } catch(e){} document.body.classList.remove('tg-missione'); pill.hidden = true; }
+function lascia(){ toglPunti(); const m = attiva(); if (m) ev('missione_lasciata', m.id, st.attiva.passo); st.attiva = null; salva(); meta(null); document.body.classList.remove('tg-missione'); pill.hidden = true; }
 function vaiPasso(i, riprova){
   const m = attiva(); if (!m) return;
   // si riprovi un passo a tempo, riparti da quello prima (dove se carica)
@@ -179,9 +188,9 @@ function vaiPasso(i, riprova){
   st.attiva.passo = i; salva();
   const P = m.passi[i]; rac = 0; ultimoN = TG.Cassone ? TG.Cassone.n : 0; toglPunti();
   if (P.punti) creaPunti(P.punti);
-  if (P.quiz) { try { TG.debug.setDest(null); } catch(e){} setTimeout(() => domanda(m, P, 0), 600); }
+  if (P.quiz) { meta(null); setTimeout(() => domanda(m, P, 0), 600); }
   fine = P.tempo ? performance.now() + P.tempo * 1000 : 0;
-  const q = P.vai && G(P.vai); try { TG.debug.setDest(q ? { x: q.x, z: q.z, name: P.t } : null); } catch(e){}
+  const q = P.vai && G(P.vai); meta(q || null, P.t);
   ev('missione_passo', m.id, i);
 }
 function fatto(){
@@ -190,13 +199,13 @@ function fatto(){
   if (st.attiva.passo + 1 < m.passi.length) { vaiPasso(st.attiva.passo + 1); try { TG.Sounds && TG.Sounds.play && TG.Sounds.play('ok'); } catch(e){} return; }
   // missione finita
   st.fatte[m.id] = Date.now(); st.attiva = null; salva();
-  try { TG.debug.setDest(null); } catch(e){} document.body.classList.remove('tg-missione'); pill.hidden = true;
+  meta(null); document.body.classList.remove('tg-missione'); pill.hidden = true;
   try { TG.Cassone.aggiungi(m.premio, true); } catch(e){}
   ev('missione_fatta', m.id, m.premio);
   toglPunti(); const p = G(m.passi[m.passi.length - 1].vai) || G(m.dove) || TG.debug.car; if (p) fochi(p.x, p.z);
   setTimeout(() => carta(m, 'fatta', prossima()), 1800);
 }
-function fallita(perche){ const m = attiva(); ev('missione_fallita', m.id, st.attiva.passo); fine = 0; try { TG.debug.setDest(null); } catch(e){} carta(m, 'fallita', perche); }
+function fallita(perche){ const m = attiva(); ev('missione_fallita', m.id, st.attiva.passo); fine = 0; meta(null); carta(m, 'fallita', perche); }
 const mmss = s => { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 function giro(){
   setTimeout(giro, 250);
@@ -216,7 +225,7 @@ function giro(){
     const q = G(P.vai); if (!q) return fatto();
     const d = Math.hypot(c.x - q.x, c.z - q.z); s = (P.carico ? P.carico + ' · ' : '') + (d < 950 ? Math.round(d / 10) * 10 + ' m' : (d / 1000).toFixed(1).replace('.', ',') + ' km');
     if (d < P.r) return fatto();
-    try { if (!D.NAV || !D.NAV.dest) D.setDest({ x: q.x, z: q.z, name: P.t }); } catch(e){}   // si quarcuno ha cambiato meta, rimettila
+    if (d > P.r + 40) meta(q, P.t);   // si quarcuno ha cambiato meta, rimettila (ma no vicino: lì a meta a toje er gioco)
     if (P.carico && D.CAP && D.CAP.on) return fallita(`Te sei cappottato: ${P.carico.replace(/^\S+ /, '')} pe' tera!`);
   }
   if (fine) { const r = (fine - performance.now()) / 1000; if (r <= 0) return fallita('Tempo scaduto!'); tm = `<div class="tm${r < 20 ? ' poco' : ''}">⏱ ${mmss(r)}</div>`; }
@@ -280,7 +289,7 @@ function giroPunti(P){
       if (!punti.length) return fatto();
     }
   } else tieni = 0;
-  try { const N = D.NAV && D.NAV.dest; if (!N || Math.hypot(N.x - best.x, N.z - best.z) > 3) D.setDest({ x: best.x, z: best.z, name: P.t }); } catch(e){}
+  if (bd > 30) meta(best, P.t);
   return `${punti.fatti} / ${Pp.n} ${Pp.presi} · ${bd < 950 ? Math.round(bd) + ' m' : (bd / 1000).toFixed(1).replace('.', ',') + ' km'}${extra}`;
 }
 /* ---------- fochi d'artificio ---------- */
