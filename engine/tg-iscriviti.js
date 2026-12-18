@@ -19,7 +19,7 @@ const css = document.createElement('style'); css.textContent = `#iscrBtn{positio
 body:not(.playing) #iscrBtn,body.flying #iscrBtn{display:none}body:has(#iscrBtn.on) #obi,body:has(#iscrBtn.on) #campoPill,body:has(#iscrBtn.on) #crossPill,body:has(#iscrBtn.on) #dhPill{visibility:hidden}`;
 document.head.appendChild(css);
 const btn = document.createElement('button'); btn.id = 'iscrBtn'; btn.type = 'button';
-const testo = () => { let ha = false; try { ha = !!TG.Scala.stato().fatti.trattore; } catch(e){} return ha ? '💾 Salva o podere tuo · +100 🌰<small>una mail e via, niente password</small>' : '🚜 Vinci o Trattore · nocchie ×3<small>salva a partita co\' a mail, niente password</small>'; };
+const testo = () => { let ha = false; try { ha = !!TG.Scala.stato().fatti.trattore; } catch(e){} return ha ? '💾 Salva o podere tuo · +100 🌰<small>una mail e via, niente password</small>' : '💾 Salva a partita · 🚜 in regalo<small>una mail e via, niente password</small>'; };
 btn.innerHTML = testo();
 let timer = null;
 btn.addEventListener('click', e => { e.stopPropagation(); nascondi(); ev('iscrivi_tocco', btn.dataset.perche || ''); try { TG.debug.openAccount(); } catch(er){} });
@@ -43,17 +43,22 @@ setInterval(() => {
   const presi = +(ls.get('tg-presi') || 0);
   if (!fatti.campo && presi >= 1 && inGioco >= 60) { fatti.campo = 1; setTimeout(() => mostra('campo'), 3500); return; }   // dopo l'avviso de o campo preso
 }, 1000);
-// a cartolina de o trattore (stile de i regali, tg-scala.js #tgFesta)
+// a cartolina «salva a partita» (18/12: prima era «o Trattore te aspetta», 7 su 7 dicevano Dopo); stile de i regali, tg-scala.js #tgFesta
 function cartolina(){
   fatti.cart = (fatti.cart || 0) + 1; fatti.cartT = fatti.ultimo = Date.now(); ls.set('tg-iscriviti', JSON.stringify(fatti));
   const v = document.getElementById('tgFesta'); if (v) v.remove();
   const d = document.createElement('div'); d.id = 'tgFesta';
-  d.innerHTML = `<div class="c"><div class="i">🚜</div><div class="r">🎁 PROSSIMO REGALO</div><h2>O Trattore te aspetta!</h2><p>Lascia a tua mail e raccoji e nocchie <b style="color:#fff">3 vorte più veloce</b>.<br>Niente password, a partita resta salvata.</p><button type="button" data-si>📧 Lascia a mail</button><div><button type="button" data-no style="background:none;color:#c9bfa8;font-size:16px;padding:12px 20px 2px">Dopo</button></div></div>`;
+  let pa = null, nome = '', campi = +(ls.get('tg-presi') || 0), noc = 0;
+  try { pa = (TG.PrimoMinuto && TG.PrimoMinuto.paese) || ls.get('tg-paese-dev'); if (pa === 'nessuno') pa = null; nome = pa ? (TG.PrimoMinuto.nomeComune ? TG.PrimoMinuto.nomeComune(pa) : pa) : ''; } catch(e){ nome = pa || ''; }
+  try { noc = TG.Cassone ? TG.Cassone.n : 0; } catch(e){}
+  const roba = [campi ? `<b style="color:#fff">${campi} ${campi === 1 ? 'campo' : 'campi'}</b>` : '', noc ? `<b style="color:#fff">${noc} 🌰</b>` : ''].filter(Boolean).join(' e ') || 'tutto quello che hai fatto';
+  const chi = nome ? `<b style="color:#f2c74e">${nome}</b> perde ${roba}` : `perdi ${roba}`;
+  d.innerHTML = `<div class="c"><div class="i">💾</div><div class="r">⚠️ A PARTITA NUN È SALVATA</div><h2>Salva a partita!</h2><p>Si cambi telefono o se cancella o browser, ${chi}.<br>Lascia a mail: <b style="color:#fff">niente password</b>.<br><span style="color:#f2c74e">🎁 In regalo o Trattore 🚜 · nocchie ×3</span></p><button type="button" data-si>💾 Salva co' a mail</button><div><button type="button" data-no style="background:none;color:#c9bfa8;font-size:16px;padding:12px 20px 2px">Dopo</button></div></div>`;
   const via = () => { clearTimeout(t); d.remove(); };
-  d.querySelector('[data-si]').addEventListener('click', e => { e.stopPropagation(); via(); ev('iscrivi_tocco', 'trattore'); try { TG.debug.openAccount(); } catch(er){} });
-  d.addEventListener('click', e => { if (e.target.closest('[data-si]')) return; via(); ev('iscrivi_dopo', 'trattore'); });
+  d.querySelector('[data-si]').addEventListener('click', e => { e.stopPropagation(); via(); ev('iscrivi_tocco', 'salva'); try { TG.debug.openAccount(); } catch(er){} });
+  d.addEventListener('click', e => { if (e.target.closest('[data-si]')) return; via(); ev('iscrivi_dopo', 'salva'); });
   const t = setTimeout(via, 25000); document.body.appendChild(d);
-  ev('iscrivi_proposto', 'trattore');
+  ev('iscrivi_proposto', 'salva');
 }
 TG.Iscriviti = { mostra, cartolina, stato: () => fatti };
 })();
