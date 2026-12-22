@@ -20,6 +20,12 @@ const ev = (t, c, n) => { try { TG.Stats && TG.Stats.ev(t, c || '', n); } catch(
 const G = k => (TG.GEO && TG.GEO[k]) || null;
 
 const MISSIONI = [
+  // 22/12: prima missione automatica pe' i novi (metà de e partite durava 1 minuto): pochi chilometri, freccia accesa, premio subito
+  { id: 'farnese', ico: '🏰', titolo: 'Porta a Vespa a Palazzo Farnese', chi: '🧑‍🌾', nome: 'O fattore', dove: 'PALAZZO', premio: 200, medaja: '🏅 Primo giro',
+    storia: 'Benvenuto in Tuscia! Monta su a Vespa e segui a freccia arancione fino a o Palazzo Farnese de Caprarola. Lassù te aspettano 200 nocchie!',
+    passi: [
+      { vai: 'PALAZZO', r: 90, t: 'Segui a freccia fino a Palazzo Farnese', dice: 'Bravo! Mo\' co\' ste nocchie te poi pijà o primo campo pe\' o paese tuo!' }
+    ] },
   { id: 'sagra', ico: '🎪', titolo: 'A Sagra de a Nocciola', chi: '👴', nome: 'Sor Peppe de a Pro Loco', dove: 'CARBOGNANO', premio: 500, medaja: '🏅 Amico de a Sagra',
     storia: 'Sabato c\'è a Sagra de a Nocciola a Carbognano e nun è pronto gnente! Mancano e nocchie pe\' e paste, e tavole e pure a banda. Me dai na mano?',
     passi: [
@@ -106,7 +112,7 @@ const css = document.createElement('style'); css.textContent = `
 #misPill .k{font:900 11px Figtree,sans-serif;letter-spacing:.08em;color:#f2c74e}#misPill .t{font:900 15px/1.2 Figtree,sans-serif;color:#fff;margin-top:2px}#misPill .s{margin-top:3px;color:#d9cfb6}
 #misPill .tm{font:900 22px Figtree,sans-serif;color:#fff;margin-top:4px}#misPill .tm.poco{color:#ff6b4a}
 #misPill[hidden],body:not(.playing) #misPill,body.flying #misPill{display:none!important}
-body.tg-missione #obi,body.tg-missione #iscrBtn,body.tg-missione #tfCons,body.tg-missione #tfVai,body:has(.misCard) #tfCons,body:has(.misCard) #tfVai,body:has(.misCard) #iscrBtn{display:none!important}
+body.tg-missione #obi,body.tg-missione #tfMano,body.tg-missione #iscrBtn,body.tg-missione #tfCons,body.tg-missione #tfVai,body:has(.misCard) #tfCons,body:has(.misCard) #tfVai,body:has(.misCard) #iscrBtn{display:none!important}
 .misCard{position:fixed;inset:0;z-index:62;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.5);padding:16px;animation:misFi .25s}
 .misCard .c{width:min(360px,100%);background:#1b2423;border:3px solid #f2c74e;border-radius:20px;padding:18px 18px 16px;color:#f3e7cb;font-family:Figtree,system-ui,sans-serif;text-align:center;box-shadow:0 14px 40px rgba(0,0,0,.5);animation:misPop .4s cubic-bezier(.2,1.5,.4,1)}
 .misCard .k{font:900 13px Figtree,sans-serif;letter-spacing:.14em;color:#f2c74e}.misCard h2{margin:6px 0 4px;font:900 26px/1.15 Figtree,sans-serif;color:#fff}
@@ -314,6 +320,23 @@ setInterval(() => {
   const p = G(m.dove); if (!p) return;
   const d = Math.hypot(D.car.x - p.x, D.car.z - p.z);
   if (d < 30 && Date.now() - vicinoVisto > 120e3) { vicinoVisto = Date.now(); ev('missione_vista', m.id); carta(m, 'offerta'); }
+}, 1000);
+
+/* ---------- 22/12: a prima missione parte da sola pe' chi entra la prima vorta ---------- */
+let giocoDa = 0;
+setInterval(() => {
+  const D = TG.debug;
+  if (!playing() || !D || !D.car) { giocoDa = 0; return; }
+  if (!giocoDa) giocoDa = Date.now();
+  if (st.attiva || st.fatte.farnese || Object.keys(st.fatte).length || ls.get('tg-farnese-auto')) return;
+  if (Date.now() - giocoDa < 3000 || document.querySelector('.misCard, .ov:not([hidden]), #accountOv:not([hidden]), #tgFesta')) return;
+  const m = M('farnese'); if (!m || !G(m.dove)) return;
+  ls.set('tg-farnese-auto', '1'); ev('missione_auto', m.id);
+  document.querySelectorAll('.misCard').forEach(x => x.remove());
+  const d = document.createElement('div'); d.className = 'misCard';
+  d.innerHTML = `<div class="c"><div class="k">${m.ico} PRIMA MISSIONE</div><h2>${m.titolo}</h2><div class="chi"><b>${m.chi}</b><p><small>${m.nome}</small>${m.storia}</p></div><div class="pr">Premio: <b style="color:#fff">${m.premio} 🌰</b></div><button data-si>Parti! 🛵</button></div>`;
+  d.addEventListener('click', e => { if (!e.target.closest('button')) return; d.remove(); accetta(m); });
+  document.body.appendChild(d);
 }, 1000);
 
 function avvia(){ if (!TG.debug || !TG.debug.car || !TG.GEO) return setTimeout(avvia, 1000); if (st.attiva) vaiPasso(st.attiva.passo, true); giro(); }
