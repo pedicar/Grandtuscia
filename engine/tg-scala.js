@@ -59,6 +59,7 @@ function giro(){
     if (!fatti.vespa) { fatti.vespa = Date.now(); ls.set('tg-scala', JSON.stringify(fatti)); }
     if (cur() !== 'vespa' && !document.body.classList.contains('flying')) try { TG.debug.setVehicle('vespa'); } catch(e){} }
   if (Date.now() - ultimoPasso < 2500) return;   // uno pe' volta, che se godono
+  try { const mi = TG.Missioni && TG.Missioni.attiva(); if (mi && mi.id === 'castello') return; } catch(e){}   // 23/12: durante a prima missione niente regali (l'Ape li distraeva: se cappottaveno)
   const ultimoT = Math.max(0, ...Object.values(fatti).map(Number).filter(x => x > 1e12));   // quanno è arrivato l'ultimo regalo
   const presi = +(ls.get('tg-presi') || 0);
   const iscritto = (() => { try { return TG.Account.stato === 'registrato'; } catch(e){ return false; } })();

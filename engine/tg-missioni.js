@@ -20,11 +20,12 @@ const ev = (t, c, n) => { try { TG.Stats && TG.Stats.ev(t, c || '', n); } catch(
 const G = k => (TG.GEO && TG.GEO[k]) || null;
 
 const MISSIONI = [
-  // 22/12: prima missione automatica pe' i novi (metà de e partite durava 1 minuto): pochi chilometri, freccia accesa, premio subito
-  { id: 'farnese', ico: '🏰', titolo: 'Porta a Vespa a Palazzo Farnese', chi: '🧑‍🌾', nome: 'O fattore', dove: 'PALAZZO', premio: 200, medaja: '🏅 Primo giro',
-    storia: 'Benvenuto in Tuscia! Monta su a Vespa e segui a freccia arancione fino a o Palazzo Farnese de Caprarola. Lassù te aspettano 200 nocchie!',
+  // 22/12: prima missione automatica pe' i novi (metà de e partite durava 1 minuto)
+  // 23/12: da Palazzo Farnese (850 m, 1 arrivato su 9) a o Castello de Carbognano (570 m) co' +50 a metà strada
+  { id: 'castello', ico: '🏰', titolo: 'Porta a Vespa a o Castello de Carbognano', chi: '🧑‍🌾', nome: 'O fattore', dove: 'CARBOGNANO', premio: 200, medaja: '🏅 Primo giro',
+    storia: 'Benvenuto in Tuscia! Monta su a Vespa e segui a freccia arancione fino a o Castello de Carbognano: è vicino. Lassù te aspettano 200 nocchie!',
     passi: [
-      { vai: 'PALAZZO', r: 90, t: 'Segui a freccia fino a Palazzo Farnese', dice: 'Bravo! Mo\' co\' ste nocchie te poi pijà o primo campo pe\' o paese tuo!' }
+      { vai: 'CARBOGNANO', r: 70, meta50: true, t: 'Segui a freccia fino a o Castello', dice: 'Bravo! Mo\' co\' ste nocchie te poi pijà o primo campo pe\' o paese tuo!' }
     ] },
   { id: 'sagra', ico: '🎪', titolo: 'A Sagra de a Nocciola', chi: '👴', nome: 'Sor Peppe de a Pro Loco', dove: 'CARBOGNANO', premio: 500, medaja: '🏅 Amico de a Sagra',
     storia: 'Sabato c\'è a Sagra de a Nocciola a Carbognano e nun è pronto gnente! Mancano e nocchie pe\' e paste, e tavole e pure a banda. Me dai na mano?',
@@ -102,6 +103,7 @@ const MISSIONI = [
 let st = { fatte: {}, attiva: null }; try { st = Object.assign(st, JSON.parse(ls.get('tg-missioni') || '{}')); } catch(e){}
 const salva = () => ls.set('tg-missioni', JSON.stringify(st));
 const M = id => MISSIONI.find(m => m.id === id);
+if (st.attiva && !M(st.attiva.id)) { st.attiva = null; salva(); }   // missione che nun c'è più (es. 'farnese' de o 22/12)
 const prossima = () => MISSIONI.find(m => !st.fatte[m.id]) || null;
 const attiva = () => st.attiva ? M(st.attiva.id) : null;
 const playing = () => document.body.classList.contains('playing') && !document.body.classList.contains('flying');
@@ -197,6 +199,7 @@ function vaiPasso(i, riprova){
   if (P.quiz) { meta(null); setTimeout(() => domanda(m, P, 0), 600); }
   fine = P.tempo ? performance.now() + P.tempo * 1000 : 0;
   const q = P.vai && G(P.vai); meta(q || null, P.t);
+  if (P.meta50 && q && TG.debug && TG.debug.car && !st.attiva.d0) { st.attiva.d0 = Math.hypot(TG.debug.car.x - q.x, TG.debug.car.z - q.z); salva(); }
   ev('missione_passo', m.id, i);
 }
 function fatto(){
@@ -231,6 +234,7 @@ function giro(){
     const q = G(P.vai); if (!q) return fatto();
     const d = Math.hypot(c.x - q.x, c.z - q.z); s = (P.carico ? P.carico + ' · ' : '') + (d < 950 ? Math.round(d / 10) * 10 + ' m' : (d / 1000).toFixed(1).replace('.', ',') + ' km');
     if (d < P.r) return fatto();
+    if (P.meta50 && st.attiva.d0 && !st.attiva.m50 && d < st.attiva.d0 / 2) { st.attiva.m50 = 1; salva(); try { TG.Cassone.aggiungi(50, true); } catch(e){} try { TG.msg('🌰 +50 · Ce sei quasi!', 'Segui a freccia fino a o Castello', 2.5); } catch(e){} ev('missione_meta', m.id); }
     if (d > P.r + 40) meta(q, P.t);   // si quarcuno ha cambiato meta, rimettila (ma no vicino: lì a meta a toje er gioco)
     if (P.carico && D.CAP && D.CAP.on) return fallita(`Te sei cappottato: ${P.carico.replace(/^\S+ /, '')} pe' tera!`);
   }
@@ -328,9 +332,9 @@ setInterval(() => {
   const D = TG.debug;
   if (!playing() || !D || !D.car) { giocoDa = 0; return; }
   if (!giocoDa) giocoDa = Date.now();
-  if (st.attiva || st.fatte.farnese || Object.keys(st.fatte).length || ls.get('tg-farnese-auto')) return;
+  if (st.attiva || st.fatte.castello || Object.keys(st.fatte).length || ls.get('tg-farnese-auto')) return;
   if (Date.now() - giocoDa < 3000 || document.querySelector('.misCard, .ov:not([hidden]), #accountOv:not([hidden]), #tgFesta')) return;
-  const m = M('farnese'); if (!m || !G(m.dove)) return;
+  const m = M('castello'); if (!m || !G(m.dove)) return;
   ls.set('tg-farnese-auto', '1'); ev('missione_auto', m.id);
   document.querySelectorAll('.misCard').forEach(x => x.remove());
   const d = document.createElement('div'); d.className = 'misCard';
